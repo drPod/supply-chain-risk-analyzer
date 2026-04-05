@@ -26,5 +26,11 @@ data/supply_chain.db
 data/osv_raw/
 screenshots/
 .playwright-mcp/
+demo/*.mp3
+demo/*.mp4
+demo/*.png
+demo/video/
+demo/audio_list.txt
+demo/silence.mp3
 .vercel
 .env*.local

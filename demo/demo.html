@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Demo Player — npm Supply Chain Risk Analyzer</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a0f;
+  color: #e0e0e0;
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  gap: 24px;
+}
+
+h1 {
+  font-size: 12px;
+  letter-spacing: 6px;
+  text-transform: uppercase;
+  color: rgba(0, 212, 255, 0.5);
+}
+
+.controls {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 800px;
+}
+
+button {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(6, 8, 18, 0.8);
+  color: rgba(255, 255, 255, 0.75);
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+button:hover {
+  background: rgba(0, 212, 255, 0.1);
+  border-color: rgba(0, 212, 255, 0.4);
+  color: #00d4ff;
+}
+
+button.active {
+  background: rgba(0, 212, 255, 0.15);
+  border-color: #00d4ff;
+  color: #00d4ff;
+}
+
+#play-all {
+  border-color: rgba(0, 255, 170, 0.3);
+  background: rgba(0, 255, 170, 0.08);
+  color: #00ffaa;
+  font-size: 13px;
+  padding: 12px 32px;
+}
+
+#play-all:hover {
+  background: rgba(0, 255, 170, 0.15);
+}
+
+.now-playing {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.3);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  height: 20px;
+}
+
+.instructions {
+  max-width: 600px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.25);
+  line-height: 1.8;
+  text-align: center;
+}
+
+.progress {
+  width: 400px;
+  height: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #00d4ff;
+  width: 0%;
+  transition: width 0.3s;
+}
+</style>
+</head>
+<body>
+
+<h1>Demo Narration Player</h1>
+
+<div class="now-playing" id="now-playing"></div>
+
+<div class="progress"><div class="progress-fill" id="progress"></div></div>
+
+<button id="play-all" onclick="playAll()">Play Full Demo (3 min)</button>
+
+<div class="controls">
+  <button onclick="playSegment(0)">1. Intro</button>
+  <button onclick="playSegment(1)">2. Heatmap</button>
+  <button onclick="playSegment(2)">3. Detail</button>
+  <button onclick="playSegment(3)">4. Simulate</button>
+  <button onclick="playSegment(4)">5. Agents</button>
+  <button onclick="playSegment(5)">6. Replays</button>
+  <button onclick="playSegment(6)">7. Scanner</button>
+  <button onclick="playSegment(7)">8. Tech</button>
+  <button onclick="playSegment(8)">9. Closing</button>
+</div>
+
+<div class="instructions">
+  Open the app at <strong>supply-chain-frontend-nu.vercel.app</strong> side by side.<br>
+  Click "Play Full Demo" and screen-record both windows.<br>
+  Navigate the app to match the narration as it plays.
+</div>
+
+<script>
+const SEGMENTS = [
+  { file: '01_intro.mp3', label: 'Intro — The Problem' },
+  { file: '02_heatmap.mp3', label: 'Risk Heatmap' },
+  { file: '03_detail.mp3', label: 'Package Detail' },
+  { file: '04_simulate.mp3', label: 'Simulate Compromise' },
+  { file: '05_agents.mp3', label: 'Multi-Agent Investigation' },
+  { file: '06_replays.mp3', label: 'Attack Replays' },
+  { file: '07_scanner.mp3', label: 'Package Scanner' },
+  { file: '08_tech.mp3', label: 'Technical Architecture' },
+  { file: '09_closing.mp3', label: 'Closing' },
+];
+
+let currentAudio = null;
+let isPlaying = false;
+
+function playSegment(index) {
+  if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+
+  const seg = SEGMENTS[index];
+  document.getElementById('now-playing').textContent = `${index + 1}/9 — ${seg.label}`;
+
+  // Highlight active button
+  document.querySelectorAll('.controls button').forEach((b, i) => {
+    b.className = i === index ? 'active' : '';
+  });
+
+  currentAudio = new Audio(seg.file);
+  currentAudio.play();
+
+  // Progress bar
+  currentAudio.addEventListener('timeupdate', () => {
+    if (currentAudio.duration) {
+      const overall = (index / SEGMENTS.length + (currentAudio.currentTime / currentAudio.duration) / SEGMENTS.length) * 100;
+      document.getElementById('progress').style.width = overall + '%';
+    }
+  });
+
+  return new Promise(resolve => {
+    currentAudio.addEventListener('ended', resolve);
+  });
+}
+
+async function playAll() {
+  if (isPlaying) return;
+  isPlaying = true;
+  document.getElementById('play-all').textContent = 'Playing...';
+
+  for (let i = 0; i < SEGMENTS.length; i++) {
+    await playSegment(i);
+    // Small pause between segments
+    await new Promise(r => setTimeout(r, 800));
+  }
+
+  document.getElementById('now-playing').textContent = 'Demo complete';
+  document.getElementById('progress').style.width = '100%';
+  document.getElementById('play-all').textContent = 'Play Full Demo (3 min)';
+  isPlaying = false;
+}
+</script>
+</body>
+</html>
