@@ -1,1 +1,1 @@
-web: jac start main.jac --host 0.0.0.0 --port ${PORT:-8000}
+web: jac start main.jac -p ${PORT:-8000}
