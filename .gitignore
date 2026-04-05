@@ -26,3 +26,5 @@ data/supply_chain.db
 data/osv_raw/
 screenshots/
 .playwright-mcp/
+.vercel
+.env*.local
