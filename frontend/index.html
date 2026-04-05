@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>npm Supply Chain Attack Simulator</title>
+<title>npm Supply Chain Risk Analyzer</title>
 <script src="//cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
 <script src="//cdn.jsdelivr.net/npm/three-spritetext@1.9.5/dist/three-spritetext.min.js"></script>
 <script src="//cdn.jsdelivr.net/npm/3d-force-graph@1.74.3/dist/3d-force-graph.min.js"></script>
@@ -66,23 +66,95 @@ body {
   color: #ffffff;
 }
 
-.stat-value.danger {
-  color: #ff0040;
-  text-shadow: 0 0 20px rgba(255, 0, 64, 0.5);
+.stat-value.danger { color: #ff0040; text-shadow: 0 0 20px rgba(255, 0, 64, 0.5); }
+.stat-value.warn { color: #ffaa00; }
+.stat-value.critical { color: #ff0040; }
+
+/* ── Leaderboard ──────────────────────────────── */
+#leaderboard {
+  position: fixed;
+  top: 200px;
+  left: 24px;
+  z-index: 100;
+  width: 300px;
+  max-height: calc(100vh - 280px);
+  overflow-y: auto;
+  pointer-events: auto;
 }
 
-.stat-value.warn {
-  color: #ffaa00;
+.leaderboard-box {
+  background: rgba(6, 8, 18, 0.85);
+  border: 1px solid rgba(255, 0, 64, 0.15);
+  border-radius: 12px;
+  padding: 16px 20px;
+  backdrop-filter: blur(16px);
 }
 
-/* ── Infection log ──────────────────────────────── */
+.leaderboard-title {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(255, 0, 64, 0.6);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.lb-entry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.lb-entry:hover { opacity: 0.7; }
+
+.lb-rank {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.25);
+  width: 20px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.lb-info { flex: 1; min-width: 0; }
+
+.lb-name {
+  font-size: 12px;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-meta {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.3);
+  margin-top: 2px;
+}
+
+.lb-bar-wrap {
+  width: 50px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.lb-bar {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.5s ease;
+}
+
+/* ── Infection log (reused for replay) ─────────── */
 #infection-log {
   position: fixed;
   top: 24px;
   right: 24px;
   z-index: 100;
   pointer-events: none;
-  max-width: 320px;
+  max-width: 340px;
 }
 
 .log-box {
@@ -91,7 +163,7 @@ body {
   border-radius: 12px;
   padding: 16px 20px;
   backdrop-filter: blur(16px);
-  max-height: 300px;
+  max-height: 350px;
   overflow: hidden;
   display: none;
 }
@@ -106,30 +178,297 @@ body {
   margin-bottom: 12px;
 }
 
-.log-entries {
-  font-size: 11px;
-  line-height: 1.8;
-  color: rgba(255, 255, 255, 0.5);
-}
+.log-entries { font-size: 11px; line-height: 1.8; color: rgba(255, 255, 255, 0.5); }
 
-.log-entry {
-  opacity: 0;
-  animation: fadeIn 0.3s ease forwards;
-}
-
-.log-entry .pkg-name {
-  color: #ff6644;
-}
-
-.log-entry .depth-tag {
-  color: rgba(255, 255, 255, 0.25);
-  font-size: 9px;
-  margin-left: 6px;
-}
+.log-entry { opacity: 0; animation: fadeIn 0.3s ease forwards; }
+.log-entry .pkg-name { color: #ff6644; }
+.log-entry .depth-tag { color: rgba(255, 255, 255, 0.25); font-size: 9px; margin-left: 6px; }
 
 @keyframes fadeIn {
   from { opacity: 0; transform: translateX(10px); }
   to { opacity: 1; transform: translateX(0); }
+}
+
+/* ── Scenario panel (right side) ──────────────── */
+#scenario-panel {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 100;
+  width: 380px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  display: none;
+}
+
+.scenario-box {
+  background: rgba(6, 8, 18, 0.88);
+  border: 1px solid rgba(255, 100, 0, 0.2);
+  border-radius: 12px;
+  padding: 20px 24px;
+  backdrop-filter: blur(16px);
+}
+
+.scenario-badge {
+  display: inline-block;
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 100, 0, 0.3);
+  color: #ff6400;
+  margin-bottom: 12px;
+}
+
+.scenario-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #ffffff;
+  margin-bottom: 12px;
+  line-height: 1.4;
+}
+
+.scenario-desc {
+  font-size: 11px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 16px;
+}
+
+.scenario-stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.scenario-stat {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.scenario-stat-label {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.scenario-stat-value {
+  font-size: 18px;
+  font-weight: 300;
+  color: #ffffff;
+  margin-top: 4px;
+}
+
+.scenario-timeline {
+  border-left: 1px solid rgba(255, 100, 0, 0.2);
+  padding-left: 16px;
+  margin-bottom: 16px;
+}
+
+.timeline-event {
+  margin-bottom: 10px;
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.timeline-date {
+  color: rgba(255, 100, 0, 0.6);
+  display: block;
+}
+
+.timeline-text { color: rgba(255, 255, 255, 0.5); }
+
+.scenario-play-btn {
+  appearance: none;
+  width: 100%;
+  border: 1px solid rgba(255, 100, 0, 0.3);
+  background: rgba(255, 100, 0, 0.08);
+  color: #ff6400;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.scenario-play-btn:hover {
+  background: rgba(255, 100, 0, 0.15);
+  border-color: rgba(255, 100, 0, 0.5);
+}
+
+/* ── Scenario list (left, for replay mode) ─────── */
+#scenario-list {
+  position: fixed;
+  top: 200px;
+  left: 24px;
+  z-index: 100;
+  width: 300px;
+  display: none;
+}
+
+.scenario-list-box {
+  background: rgba(6, 8, 18, 0.85);
+  border: 1px solid rgba(255, 100, 0, 0.15);
+  border-radius: 12px;
+  padding: 16px 20px;
+  backdrop-filter: blur(16px);
+}
+
+.scenario-list-title {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(255, 100, 0, 0.6);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.sl-entry {
+  padding: 10px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-bottom: 6px;
+}
+
+.sl-entry:hover { background: rgba(255, 255, 255, 0.04); }
+.sl-entry.active { background: rgba(255, 100, 0, 0.08); border: 1px solid rgba(255, 100, 0, 0.2); }
+
+.sl-year {
+  font-size: 10px;
+  color: rgba(255, 100, 0, 0.5);
+  letter-spacing: 2px;
+}
+
+.sl-name {
+  font-size: 13px;
+  color: #ffffff;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.sl-type {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.3);
+  margin-top: 3px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ── Detail panel (node click) ────────────────── */
+#detail-panel {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 100;
+  width: 320px;
+  display: none;
+}
+
+.detail-box {
+  background: rgba(6, 8, 18, 0.88);
+  border: 1px solid rgba(0, 212, 255, 0.2);
+  border-radius: 12px;
+  padding: 20px 24px;
+  backdrop-filter: blur(16px);
+}
+
+.detail-close {
+  float: right;
+  appearance: none;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+
+.detail-close:hover { color: #ffffff; }
+
+.detail-name {
+  font-size: 16px;
+  font-weight: 500;
+  color: #ffffff;
+  margin-bottom: 14px;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.detail-stat {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.detail-stat-label {
+  font-size: 9px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.detail-stat-value {
+  font-size: 16px;
+  font-weight: 300;
+  color: #ffffff;
+  margin-top: 4px;
+}
+
+.detail-risk-bar {
+  height: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border-radius: 2px;
+  margin-bottom: 14px;
+}
+
+.detail-risk-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.5s;
+}
+
+.detail-cve-list {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.4);
+  line-height: 1.8;
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.detail-simulate-btn {
+  appearance: none;
+  width: 100%;
+  border: 1px solid rgba(255, 0, 64, 0.3);
+  background: rgba(255, 0, 64, 0.08);
+  color: #ff0040;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.detail-simulate-btn:hover {
+  background: rgba(255, 0, 64, 0.15);
+  border-color: rgba(255, 0, 64, 0.5);
 }
 
 /* ── Controls ──────────────────────────────────── */
@@ -173,6 +512,17 @@ body {
   color: #ff0040;
 }
 
+.ctrl-btn.active {
+  background: rgba(0, 212, 255, 0.12);
+  border-color: rgba(0, 212, 255, 0.5);
+  color: #00d4ff;
+}
+
+.ctrl-btn.disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
 .ctrl-btn:active { transform: scale(0.97); }
 
 #search-input {
@@ -184,7 +534,7 @@ body {
   border-radius: 9999px;
   font-size: 12px;
   font-family: inherit;
-  width: 220px;
+  width: 200px;
   outline: none;
   backdrop-filter: blur(12px);
   transition: border-color 0.2s;
@@ -196,7 +546,7 @@ body {
 /* ── Title badge ───────────────────────────────── */
 #title-badge {
   position: fixed;
-  bottom: 80px;
+  bottom: 76px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 100;
@@ -239,8 +589,7 @@ body {
 }
 
 .loading-spinner {
-  width: 40px;
-  height: 40px;
+  width: 40px; height: 40px;
   border: 2px solid rgba(0, 212, 255, 0.1);
   border-top-color: #00d4ff;
   border-radius: 50%;
@@ -264,61 +613,541 @@ body {
   max-width: 260px;
 }
 
-.tooltip-name {
-  font-size: 14px;
-  font-weight: 500;
-  color: #ffffff;
-  margin-bottom: 6px;
-}
-
-.tooltip-detail {
-  color: rgba(255, 255, 255, 0.45);
-  line-height: 1.7;
-}
-
+.tooltip-name { font-size: 14px; font-weight: 500; color: #ffffff; margin-bottom: 6px; }
+.tooltip-detail { color: rgba(255, 255, 255, 0.45); line-height: 1.7; }
 .tooltip-detail span { color: rgba(255, 255, 255, 0.75); }
 
+/* ── Scanner ──────────────────────────────────── */
+#scanner-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 100;
+  display: none;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.scanner-box {
+  background: rgba(6, 8, 18, 0.92);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 16px;
+  padding: 36px 44px;
+  backdrop-filter: blur(16px);
+  width: 480px;
+}
+
+.scanner-title {
+  font-size: 13px;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  color: rgba(0, 212, 255, 0.5);
+  margin-bottom: 20px;
+}
+
+.scanner-textarea {
+  width: 100%;
+  height: 180px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 11px;
+  padding: 12px;
+  resize: none;
+  margin-bottom: 12px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.scanner-textarea:focus { border-color: rgba(0, 212, 255, 0.4); }
+
+.scanner-btn {
+  appearance: none;
+  width: 100%;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  background: rgba(0, 212, 255, 0.08);
+  color: #00d4ff;
+  padding: 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.scanner-btn:hover { background: rgba(0, 212, 255, 0.15); border-color: rgba(0, 212, 255, 0.5); }
+.scanner-btn:disabled { opacity: 0.3; pointer-events: none; }
+
+.scanner-demo-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.55);
+  padding: 6px 14px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.scanner-demo-btn:hover {
+  background: rgba(0, 212, 255, 0.08);
+  border-color: rgba(0, 212, 255, 0.3);
+  color: #00d4ff;
+}
+
+.scanner-hint {
+  font-size: 10px;
+  color: rgba(255, 255, 255, 0.2);
+  margin-top: 10px;
+}
+
+/* ── Scanner results (replaces scanner-panel center) */
+#scanner-results {
+  position: fixed;
+  top: 24px;
+  left: 24px;
+  z-index: 100;
+  width: 340px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  display: none;
+  pointer-events: auto;
+}
+
+.results-box {
+  background: rgba(6, 8, 18, 0.88);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 12px;
+  padding: 20px 24px;
+  backdrop-filter: blur(16px);
+}
+
+.results-title {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(0, 212, 255, 0.6);
+  text-transform: uppercase;
+  margin-bottom: 14px;
+}
+
+.results-summary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.results-stat {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.results-stat-label {
+  font-size: 9px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.3);
+}
+
+.results-stat-value {
+  font-size: 16px;
+  font-weight: 300;
+  color: #ffffff;
+  margin-top: 2px;
+}
+
+.results-dep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.results-dep-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.results-dep-info { flex: 1; min-width: 0; }
+
+.results-dep-name {
+  font-size: 12px;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.results-dep-name:hover { text-decoration: underline; }
+
+.results-dep-meta {
+  font-size: 9px;
+  color: rgba(255, 255, 255, 0.3);
+  margin-top: 1px;
+}
+
+.results-dep-badge {
+  font-size: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.results-rescan-btn {
+  appearance: none;
+  width: 100%;
+  margin-top: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.5);
+  padding: 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.results-rescan-btn:hover { border-color: rgba(0, 212, 255, 0.3); color: #00d4ff; }
+
+/* ── AI button ─────────────────────────────────── */
+.ctrl-btn.ai {
+  border-color: rgba(160, 80, 255, 0.4);
+  color: #c084fc;
+}
+.ctrl-btn.ai:hover {
+  background: rgba(160, 80, 255, 0.15);
+  border-color: rgba(160, 80, 255, 0.6);
+  color: #d4a0ff;
+}
+
+/* ── Threat modal ──────────────────────────────── */
+#threat-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(6px);
+}
+
+.modal-content {
+  position: relative;
+  background: rgba(10, 14, 28, 0.95);
+  border: 1px solid rgba(160, 80, 255, 0.3);
+  border-radius: 16px;
+  max-width: 600px;
+  width: 90%;
+  max-height: 70vh;
+  overflow-y: auto;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(160, 80, 255, 0.1);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20px 24px 12px;
+  border-bottom: 1px solid rgba(160, 80, 255, 0.15);
+}
+
+.modal-title {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(160, 80, 255, 0.7);
+  text-transform: uppercase;
+}
+
+.modal-close {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.4);
+  font-size: 22px;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.modal-close:hover { color: #fff; }
+
+.modal-body {
+  padding: 20px 24px 28px;
+  font-size: 14px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.8);
+}
+
 /* Hide 3d-force-graph default nav instructions */
-.graph-nav-info, .graph-info-msg { display: none !important; }
-.scene-nav-info { display: none !important; }
+.graph-nav-info, .graph-info-msg, .scene-nav-info { display: none !important; }
+
+/* ── Investigation Panel ──────────────────────── */
+#investigate-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  align-items: center;
+  justify-content: center;
+}
+
+#investigate-modal .modal-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.7);
+  backdrop-filter: blur(8px);
+}
+
+.investigate-content {
+  position: relative;
+  background: rgba(6, 8, 18, 0.95);
+  border: 1px solid rgba(0, 212, 255, 0.15);
+  border-radius: 16px;
+  padding: 28px 32px;
+  width: 680px;
+  max-height: 85vh;
+  overflow-y: auto;
+  z-index: 1;
+}
+
+.investigate-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.investigate-title {
+  font-size: 10px;
+  letter-spacing: 4px;
+  color: rgba(0, 212, 255, 0.6);
+  text-transform: uppercase;
+}
+
+.investigate-pkg {
+  font-size: 18px;
+  font-weight: 500;
+  color: #ffffff;
+  margin-bottom: 20px;
+}
+
+.investigate-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.agent-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 16px;
+  transition: border-color 0.3s;
+  min-height: 120px;
+}
+
+.agent-card.investigating {
+  border-color: rgba(0, 212, 255, 0.2);
+}
+
+.agent-card.complete {
+  border-color: rgba(0, 255, 170, 0.2);
+}
+
+.agent-card.error {
+  border-color: rgba(255, 0, 64, 0.2);
+}
+
+.agent-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.agent-icon {
+  font-size: 14px;
+  width: 20px;
+  text-align: center;
+}
+
+.agent-name {
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  flex: 1;
+}
+
+.agent-status {
+  font-size: 9px;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.agent-status.investigating {
+  color: #00d4ff;
+  background: rgba(0, 212, 255, 0.1);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+.agent-status.complete {
+  color: #00ffaa;
+  background: rgba(0, 255, 170, 0.1);
+}
+
+.agent-status.error {
+  color: #ff0040;
+  background: rgba(255, 0, 64, 0.1);
+}
+
+.agent-status.waiting {
+  color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.agent-finding {
+  font-size: 11px;
+  line-height: 1.7;
+  color: rgba(255, 255, 255, 0.55);
+  max-height: 100px;
+  overflow-y: auto;
+}
+
+.agent-finding.placeholder {
+  color: rgba(255, 255, 255, 0.2);
+  font-style: italic;
+}
+
+.synthesis-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+  padding: 16px;
+  transition: border-color 0.3s;
+}
+
+.synthesis-card.complete {
+  border-color: rgba(255, 170, 0, 0.2);
+}
+
+.synthesis-finding {
+  font-size: 12px;
+  line-height: 1.8;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 2px; }
 </style>
 </head>
 <body>
 
 <div id="loading">
   <div class="loading-spinner"></div>
-  <div class="loading-text">Loading npm ecosystem graph...</div>
+  <div class="loading-text">Loading npm ecosystem data...</div>
 </div>
 
 <div id="graph-container"></div>
 
+<!-- Stats overlay -->
 <div id="stats-overlay">
   <div class="stats-box">
-    <div class="stats-title">Ecosystem Status</div>
+    <div class="stats-title" id="stats-title">Ecosystem Risk</div>
     <div class="stat-row">
-      <span class="stat-label">Total Packages</span>
+      <span class="stat-label">Packages Tracked</span>
       <span class="stat-value" id="stat-total">-</span>
     </div>
     <div class="stat-row">
-      <span class="stat-label">Compromised</span>
+      <span class="stat-label" id="stat-label-2">Critical Risk</span>
+      <span class="stat-value" id="stat-critical">0</span>
+    </div>
+    <div class="stat-row">
+      <span class="stat-label" id="stat-label-3">Known CVEs</span>
+      <span class="stat-value" id="stat-cves">0</span>
+    </div>
+    <div class="stat-row" id="stat-row-4">
+      <span class="stat-label" id="stat-label-4">Compromised</span>
       <span class="stat-value" id="stat-compromised">0</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Downloads Affected</span>
-      <span class="stat-value" id="stat-downloads">0</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Attack Depth</span>
-      <span class="stat-value" id="stat-depth">-</span>
     </div>
   </div>
 </div>
 
+<!-- Leaderboard (heatmap mode) -->
+<div id="leaderboard">
+  <div class="leaderboard-box">
+    <div class="leaderboard-title">Highest Risk Packages</div>
+    <div id="lb-entries"></div>
+  </div>
+</div>
+
+<!-- Scenario list (replay mode) -->
+<div id="scenario-list">
+  <div class="scenario-list-box">
+    <div class="scenario-list-title">Famous Attacks</div>
+    <div id="sl-entries"></div>
+  </div>
+</div>
+
+<!-- Infection log -->
 <div id="infection-log">
   <div class="log-box" id="log-box">
     <div class="log-title">Infection Cascade</div>
     <div class="log-entries" id="log-entries"></div>
   </div>
+</div>
+
+<!-- Scenario detail panel (replay mode) -->
+<div id="scenario-panel">
+  <div class="scenario-box" id="scenario-content"></div>
+</div>
+
+<!-- Node detail panel (heatmap mode) -->
+<div id="detail-panel">
+  <div class="detail-box" id="detail-content"></div>
+</div>
+
+<!-- Scanner placeholder -->
+<div id="scanner-panel">
+  <div class="scanner-box">
+    <div class="scanner-title">Scan Your Dependencies</div>
+    <div style="display:flex;gap:8px;margin-bottom:14px;justify-content:center">
+      <button class="scanner-demo-btn" onclick="loadDemo('express')">Try Express</button>
+      <button class="scanner-demo-btn" onclick="loadDemo('pm2')">Try PM2</button>
+      <button class="scanner-demo-btn" onclick="loadDemo('fastify')">Try Fastify</button>
+    </div>
+    <textarea class="scanner-textarea" id="scanner-input" placeholder='Or paste your own package.json here...'></textarea>
+    <button class="scanner-btn" id="scanner-btn" onclick="runScan()">Analyze Dependencies</button>
+    <div class="scanner-hint">Cross-references your deps against 217K+ known vulnerabilities</div>
+  </div>
+</div>
+
+<div id="scanner-results">
+  <div class="results-box" id="results-content"></div>
 </div>
 
 <div id="node-tooltip">
@@ -327,44 +1156,135 @@ body {
 </div>
 
 <div id="title-badge">
-  <div class="title-main">Supply Chain Attack Simulator</div>
-  <div class="title-sub">Click any package to compromise it</div>
+  <div class="title-main">Supply Chain Risk Analyzer</div>
+  <div class="title-sub" id="title-sub">npm ecosystem single points of failure</div>
 </div>
 
 <div id="controls">
   <input type="text" id="search-input" placeholder="Search packages..." />
+  <button class="ctrl-btn active" id="btn-heatmap" onclick="setMode('heatmap')">Risk Heatmap</button>
+  <button class="ctrl-btn" id="btn-replay" onclick="setMode('replay')">Attack Replays</button>
+  <button class="ctrl-btn" id="btn-scanner" onclick="setMode('scanner')">Scanner</button>
+  <button class="ctrl-btn ai" id="btn-analyze" style="display:none" onclick="analyzeThreat()">AI Threat Report</button>
   <button class="ctrl-btn danger" id="btn-reset" onclick="resetGraph()">Reset</button>
+</div>
+
+<div id="threat-modal" style="display:none">
+  <div class="modal-backdrop" onclick="closeThreatModal()"></div>
+  <div class="modal-content">
+    <div class="modal-header">
+      <span class="modal-title">AI THREAT ASSESSMENT</span>
+      <button class="modal-close" onclick="closeThreatModal()">&times;</button>
+    </div>
+    <div class="modal-body" id="threat-report-body">Loading...</div>
+  </div>
+</div>
+
+<div id="investigate-modal">
+  <div class="modal-backdrop" onclick="closeInvestigation()"></div>
+  <div class="investigate-content">
+    <div class="investigate-header">
+      <span class="investigate-title">Multi-Agent Investigation</span>
+      <button class="modal-close" onclick="closeInvestigation()">&times;</button>
+    </div>
+    <div class="investigate-pkg" id="investigate-pkg-name"></div>
+    <div class="investigate-grid">
+      <div class="agent-card" id="agent-vulns">
+        <div class="agent-card-header">
+          <span class="agent-icon">&#128269;</span>
+          <span class="agent-name">Vuln Scanner</span>
+          <span class="agent-status waiting" id="status-vulns">waiting</span>
+        </div>
+        <div class="agent-finding placeholder" id="finding-vulns">Queued...</div>
+      </div>
+      <div class="agent-card" id="agent-blast">
+        <div class="agent-card-header">
+          <span class="agent-icon">&#128165;</span>
+          <span class="agent-name">Blast Radius</span>
+          <span class="agent-status waiting" id="status-blast">waiting</span>
+        </div>
+        <div class="agent-finding placeholder" id="finding-blast">Queued...</div>
+      </div>
+      <div class="agent-card" id="agent-deps">
+        <div class="agent-card-header">
+          <span class="agent-icon">&#128279;</span>
+          <span class="agent-name">Dep Auditor</span>
+          <span class="agent-status waiting" id="status-deps">waiting</span>
+        </div>
+        <div class="agent-finding placeholder" id="finding-deps">Queued...</div>
+      </div>
+      <div class="agent-card" id="agent-maintainer">
+        <div class="agent-card-header">
+          <span class="agent-icon">&#128100;</span>
+          <span class="agent-name">Maintainer Risk</span>
+          <span class="agent-status waiting" id="status-maintainer">waiting</span>
+        </div>
+        <div class="agent-finding placeholder" id="finding-maintainer">Queued...</div>
+      </div>
+    </div>
+    <div class="synthesis-card" id="agent-synthesis">
+      <div class="agent-card-header">
+        <span class="agent-icon">&#129504;</span>
+        <span class="agent-name">Threat Synthesis</span>
+        <span class="agent-status waiting" id="status-synthesis">waiting</span>
+      </div>
+      <div class="synthesis-finding placeholder" id="finding-synthesis">Waiting for specialist agents...</div>
+    </div>
+  </div>
 </div>
 
 <script>
 // ── Config ──────────────────────────────────────
-const JAC_API = 'http://localhost:8000';
-const DATA_URL = '../data/npm_graph.json';
+const JAC_API = window.location.hostname === 'localhost'
+  ? 'http://localhost:8000'
+  : (window.JAC_API_URL || 'https://supply-chain-api-production.up.railway.app');
+const DATA_URL = '../data/risk_data.json';
+const FALLBACK_URL = '../data/npm_graph.json';
 const CASCADE_DELAY = 350;
 
 // ── State ───────────────────────────────────────
 let Graph = null;
 let graphData = { nodes: [], links: [] };
+let allPackages = [];
+let scenarios = [];
 let nodeMap = {};
 let reverseDepMap = {};
 let jacAvailable = false;
 let isAnimating = false;
+let lastInfection = null;
+let currentMode = 'heatmap';
+let activeScenario = null;
+let injectedEdges = [];
 let compromisedCount = 0;
 let affectedDownloads = 0;
 let maxDepth = 0;
 
 // ── Color palette ───────────────────────────────
+const RISK_COLORS = {
+  critical: '#ff0040',
+  high: '#ff6600',
+  medium: '#ffaa00',
+  low: '#00d4ff',
+  none: '#0088aa',
+};
+
 const COLORS = {
-  healthy: '#00d4ff',
-  healthyDim: '#0088aa',
   depths: ['#ff0040', '#ff3300', '#ff6600', '#ff8800', '#ffaa00', '#ffcc44'],
   link: 'rgba(80, 120, 180, 0.35)',
   linkInfected: '#ff0040',
   bg: '#06080f',
 };
 
+function getRiskColor(score) {
+  if (score >= 0.8) return RISK_COLORS.critical;
+  if (score >= 0.5) return RISK_COLORS.high;
+  if (score >= 0.2) return RISK_COLORS.medium;
+  if (score > 0) return RISK_COLORS.low;
+  return RISK_COLORS.none;
+}
+
 function getDepthColor(depth) {
-  if (depth < 0) return COLORS.healthy;
+  if (depth < 0) return RISK_COLORS.low;
   return COLORS.depths[Math.min(depth, COLORS.depths.length - 1)];
 }
 
@@ -377,62 +1297,118 @@ function formatDownloads(n) {
 
 // ── Initialize ──────────────────────────────────
 async function init() {
-  // 1. Load graph data
   let rawData;
   try {
     const resp = await fetch(DATA_URL);
+    if (!resp.ok) throw new Error('No risk data');
     rawData = await resp.json();
   } catch (e) {
-    console.error('Failed to load graph data:', e);
-    document.querySelector('.loading-text').textContent = 'Failed to load graph data';
-    return;
+    try {
+      const resp = await fetch(FALLBACK_URL);
+      rawData = await resp.json();
+    } catch (e2) {
+      document.querySelector('.loading-text').textContent = 'Failed to load data';
+      return;
+    }
   }
 
-  graphData = rawData.graph;
+  allPackages = rawData.packages || [];
+  graphData = rawData.graph || { nodes: [], links: [] };
+  scenarios = rawData.scenarios || [];
 
-  // Mark all nodes as healthy initially
+  // Enrich nodes with risk data from packages
+  const pkgLookup = {};
+  allPackages.forEach(p => { pkgLookup[p.name] = p; });
+
   graphData.nodes.forEach(n => {
+    const pkg = pkgLookup[n.id] || {};
+    n.risk_score = pkg.risk_score || n.risk_score || 0;
+    n.dependent_count = pkg.dependent_count || n.dependent_count || 0;
+    n.cve_count = pkg.cve_count || n.cve_count || 0;
     n.compromised = false;
     n.depth = -1;
     n.__initialVal = n.val;
     nodeMap[n.id] = n;
   });
 
-  // Build reverse dependency map (who depends on X?)
+  // Build reverse dependency map
   graphData.links.forEach(l => {
     const src = typeof l.source === 'string' ? l.source : l.source.id;
     const tgt = typeof l.target === 'string' ? l.target : l.target.id;
-    // src depends on tgt, so tgt's dependents include src
     if (!reverseDepMap[tgt]) reverseDepMap[tgt] = [];
     reverseDepMap[tgt].push(src);
   });
 
-  // 2. Try to build graph in Jac backend
+  // Sync to Jac backend in background (don't block page load)
+  syncToBackend();
+
+  initGraph();
+  buildLeaderboard();
+  buildScenarioList();
+  updateHeatmapStats();
+  setMode('heatmap');
+  document.getElementById('loading').style.display = 'none';
+}
+
+// ── Backend Sync (non-blocking) ─────────────────
+async function syncToBackend() {
   try {
+    // Strip vulnerability details to reduce payload (backend doesn't need them)
+    const slimPackages = allPackages.map(p => ({
+      name: p.name,
+      weekly_downloads: p.weekly_downloads,
+      dependent_count: p.dependent_count,
+      risk_score: p.risk_score,
+      blast_radius: p.blast_radius,
+      cve_count: p.cve_count,
+      dependencies: p.dependencies,
+    }));
+
     const resp = await fetch(`${JAC_API}/function/build_graph`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ packages: rawData.packages }),
+      body: JSON.stringify({ packages: slimPackages }),
     });
     if (resp.ok) {
       jacAvailable = true;
       console.log('Jac backend connected');
+      if (scenarios.length > 0) {
+        await fetch(`${JAC_API}/function/load_scenarios`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ scenarios }),
+        });
+      }
     }
   } catch (e) {
-    console.warn('Jac API unavailable, using client-side simulation');
+    console.warn('Jac API unavailable, using client-side only');
   }
-
-  // 3. Render graph
-  document.getElementById('stat-total').textContent = graphData.nodes.length;
-  initGraph();
-  document.getElementById('loading').style.display = 'none';
 }
 
 // ── Node sizing ─────────────────────────────────
 function getNodeVal(n) {
-  const dl = n.downloads || 1000;
-  // Power scale: big packages are dramatically larger
-  return Math.pow(dl / 1000, 0.35);
+  if (currentMode === 'heatmap') {
+    // Size by risk: higher risk = bigger
+    const base = Math.pow((n.downloads || 1000) / 1000, 0.35);
+    return base * (1 + (n.risk_score || 0) * 2);
+  }
+  return Math.pow((n.downloads || 1000) / 1000, 0.35);
+}
+
+// ── Node color ──────────────────────────────────
+function getNodeColor(n) {
+  if (n.compromised) return getDepthColor(n.depth);
+  if (n._scanned) {
+    // Scanned deps: red if CVEs, cyan if safe
+    if ((n.cve_count || 0) > 0) return '#ff0040';
+    return '#00ffaa';
+  }
+  if (currentMode === 'scanner' && scanHighlightedNodes.length > 0) {
+    // Dim unscanned nodes in scanner mode
+    return 'rgba(40, 50, 70, 0.5)';
+  }
+  if (currentMode === 'heatmap') return getRiskColor(n.risk_score || 0);
+  return RISK_COLORS.low;
 }
 
 // ── 3D Graph Setup ──────────────────────────────
@@ -448,10 +1424,10 @@ function initGraph() {
       const base = getNodeVal(n);
       return n.compromised ? base * 1.3 : base;
     })
-    .nodeColor(n => n.compromised ? getDepthColor(n.depth) : COLORS.healthy)
+    .nodeColor(getNodeColor)
     .nodeOpacity(0.88)
     .nodeResolution(16)
-    .nodeLabel(() => '') // We handle tooltips manually
+    .nodeLabel(() => '')
     .linkColor(l => {
       const src = typeof l.source === 'object' ? l.source : nodeMap[l.source];
       const tgt = typeof l.target === 'object' ? l.target : nodeMap[l.target];
@@ -477,17 +1453,26 @@ function initGraph() {
     .onNodeClick(handleNodeClick)
     .onNodeHover(handleNodeHover)
     .nodeThreeObject(n => {
-      if (n.downloads > 5_000_000) {
+      const showLabel = (currentMode === 'heatmap' && n.risk_score >= 0.3)
+        || (n.downloads > 5_000_000)
+        || (n.compromised && n.downloads > 1_000_000)
+        || (n._scanned);
+      if (showLabel) {
         const sprite = new SpriteText(n.name);
-        sprite.color = n.compromised ? '#ffffff' : '#ffffff';
+        sprite.color = '#ffffff';
         sprite.textHeight = 3.5;
         sprite.fontWeight = '600';
         sprite.backgroundColor = n.compromised
           ? 'rgba(180, 0, 30, 0.75)'
-          : 'rgba(0, 40, 60, 0.75)';
+          : n._scanned && (n.cve_count || 0) > 0
+            ? 'rgba(180, 0, 30, 0.75)'
+            : n._scanned
+              ? 'rgba(0, 120, 80, 0.75)'
+              : n.risk_score >= 0.5
+                ? 'rgba(120, 40, 0, 0.75)'
+                : 'rgba(0, 40, 60, 0.75)';
         sprite.padding = [2, 4];
         sprite.borderRadius = 3;
-        // Position label above the node sphere
         const r = Math.cbrt(getNodeVal(n)) * NODE_REL_SIZE;
         sprite.position.y = r + 4;
         return sprite;
@@ -500,27 +1485,233 @@ function initGraph() {
     .warmupTicks(80)
     .cooldownTicks(40);
 
-  // Hide default nav info text
-  const infoEl = container.querySelector('.graph-info-msg');
-  if (infoEl) infoEl.style.display = 'none';
-  const navEl = container.querySelector('.graph-nav-info');
-  if (navEl) navEl.style.display = 'none';
+  setTimeout(() => { Graph.cameraPosition({ x: 0, y: 0, z: 900 }); }, 100);
+}
 
-  // Slight camera offset
-  setTimeout(() => {
-    Graph.cameraPosition({ x: 0, y: 0, z: 900 });
-  }, 100);
+// ── Mode Switching ──────────────────────────────
+function setMode(mode) {
+  currentMode = mode;
+
+  // Button states
+  document.getElementById('btn-heatmap').className = 'ctrl-btn' + (mode === 'heatmap' ? ' active' : '');
+  document.getElementById('btn-replay').className = 'ctrl-btn' + (mode === 'replay' ? ' active' : '');
+  document.getElementById('btn-scanner').className = 'ctrl-btn' + (mode === 'scanner' ? ' active' : '');
+
+  // Panel visibility
+  document.getElementById('leaderboard').style.display = mode === 'heatmap' ? 'block' : 'none';
+  document.getElementById('scenario-list').style.display = mode === 'replay' ? 'block' : 'none';
+  document.getElementById('scenario-panel').style.display = 'none';
+  document.getElementById('detail-panel').style.display = 'none';
+  // Scanner: show input if no results yet, show results if scan was done
+  const hasResults = document.getElementById('scanner-results').style.display === 'block';
+  document.getElementById('scanner-panel').style.display = (mode === 'scanner' && !hasResults) ? 'block' : 'none';
+  if (mode !== 'scanner') document.getElementById('scanner-results').style.display = 'none';
+
+  // Title
+  const sub = document.getElementById('title-sub');
+  if (mode === 'heatmap') sub.textContent = 'npm ecosystem single points of failure';
+  else if (mode === 'replay') sub.textContent = 'select an attack to replay';
+  else sub.textContent = 'analyze your dependencies';
+
+  // Stats
+  if (mode === 'heatmap') updateHeatmapStats();
+  else if (mode === 'replay') updateReplayStats();
+
+  activeScenario = null;
+  if (mode !== 'scanner') clearScanHighlights();
+  refreshGraph();
+}
+
+// ── Leaderboard ─────────────────────────────────
+function buildLeaderboard() {
+  const container = document.getElementById('lb-entries');
+  const sorted = [...allPackages].sort((a, b) => (b.risk_score || 0) - (a.risk_score || 0)).slice(0, 20);
+
+  container.innerHTML = sorted.map((pkg, i) => {
+    const risk = pkg.risk_score || 0;
+    const color = getRiskColor(risk);
+    const dl = formatDownloads(pkg.weekly_downloads || 0);
+    const deps = pkg.dependent_count || 0;
+    return `<div class="lb-entry" onclick="focusNode('${pkg.name}')">
+      <span class="lb-rank">${i + 1}</span>
+      <div class="lb-info">
+        <div class="lb-name">${pkg.name}</div>
+        <div class="lb-meta">${dl}/wk &middot; ${deps} dependents${pkg.cve_count ? ' &middot; ' + pkg.cve_count + ' CVEs' : ''}</div>
+      </div>
+      <div class="lb-bar-wrap">
+        <div class="lb-bar" style="width:${risk * 100}%;background:${color}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Scenario List ───────────────────────────────
+function buildScenarioList() {
+  const container = document.getElementById('sl-entries');
+  container.innerHTML = scenarios.map(s => {
+    const typeLabel = (s.attack_type || '').replace(/-/g, ' ');
+    return `<div class="sl-entry" id="sl-${s.id}" onclick="selectScenario('${s.id}')">
+      <div class="sl-year">${s.year}</div>
+      <div class="sl-name">${s.display_title || s.name}</div>
+      <div class="sl-type">${typeLabel}</div>
+    </div>`;
+  }).join('');
+}
+
+function selectScenario(id) {
+  const s = scenarios.find(x => x.id === id);
+  if (!s) return;
+  activeScenario = s;
+
+  // Highlight in list
+  document.querySelectorAll('.sl-entry').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('sl-' + id);
+  if (el) el.classList.add('active');
+
+  // Build detail panel
+  const snap = s.blast_radius_snapshot || {};
+  const panel = document.getElementById('scenario-content');
+  panel.innerHTML = `
+    <div class="scenario-badge">${(s.attack_type || '').replace(/-/g, ' ')}</div>
+    <div class="scenario-title">${s.display_title}</div>
+    <div class="scenario-desc">${s.description}</div>
+    <div class="scenario-stat-grid">
+      <div class="scenario-stat">
+        <div class="scenario-stat-label">Direct Dependents</div>
+        <div class="scenario-stat-value">${formatDownloads(snap.direct_dependents || 0)}</div>
+      </div>
+      <div class="scenario-stat">
+        <div class="scenario-stat-label">Downloads/wk</div>
+        <div class="scenario-stat-value">${formatDownloads(snap.weekly_downloads_at_time || 0)}</div>
+      </div>
+      <div class="scenario-stat">
+        <div class="scenario-stat-label">Transitive</div>
+        <div class="scenario-stat-value">${formatDownloads(snap.transitive_dependents || 0)}</div>
+      </div>
+      <div class="scenario-stat">
+        <div class="scenario-stat-label">Year</div>
+        <div class="scenario-stat-value">${s.year}</div>
+      </div>
+    </div>
+    <div class="scenario-timeline">
+      ${(s.timeline || []).map(t => `
+        <div class="timeline-event">
+          <span class="timeline-date">${(t.date || '').substring(0, 10)}</span>
+          <span class="timeline-text">${t.event}</span>
+        </div>
+      `).join('')}
+    </div>
+    <button class="scenario-play-btn" onclick="playScenario('${id}')">Play Replay</button>
+  `;
+  document.getElementById('scenario-panel').style.display = 'block';
+
+  // Focus graph on the attack target
+  const targetName = (s.affected_packages || [])[0];
+  if (targetName) focusNode(targetName);
+}
+
+async function playScenario(id) {
+  const s = scenarios.find(x => x.id === id);
+  if (!s || isAnimating) return;
+  resetGraphState();
+  isAnimating = true;
+
+  // Inject historical edges so the cascade has somewhere to go.
+  // These represent dependencies that existed at the time of the attack
+  // but have since been removed as the ecosystem moved on.
+  const edges = (s.cascade_data && s.cascade_data.historical_edges) || [];
+  injectedEdges = [];
+  for (const [dependent, dependency] of edges) {
+    if (!nodeMap[dependent] || !nodeMap[dependency]) continue;
+
+    // Add to reverse dep map (dependency → its dependents)
+    if (!reverseDepMap[dependency]) reverseDepMap[dependency] = [];
+    if (!reverseDepMap[dependency].includes(dependent)) {
+      reverseDepMap[dependency].push(dependent);
+    }
+
+    // Add visual link to graph
+    const link = { source: dependent, target: dependency, _injected: true };
+    graphData.links.push(link);
+    injectedEdges.push({ dependent, dependency });
+  }
+
+  // Refresh graph to show new links
+  if (injectedEdges.length > 0 && Graph) {
+    Graph.graphData(graphData);
+  }
+
+  // Compute cascade dynamically through the graph + historical edges
+  const targetName = (s.affected_packages || [])[0];
+  if (targetName) {
+    const byDepth = infectClientSide(targetName);
+    await animateCascade(byDepth);
+  }
+
+  isAnimating = false;
+}
+
+// ── Node Detail Panel ───────────────────────────
+function showDetailPanel(node) {
+  const pkg = allPackages.find(p => p.name === node.name) || {};
+  const risk = node.risk_score || 0;
+  const color = getRiskColor(risk);
+  const vulns = pkg.vulnerabilities || [];
+
+  const panel = document.getElementById('detail-content');
+  let vulnHtml = '';
+  if (vulns.length > 0) {
+    vulnHtml = `<div class="detail-cve-list">
+      ${vulns.slice(0, 8).map(v =>
+        `<div>${v.id} <span style="color:${v.severity === 'CRITICAL' ? '#ff0040' : v.severity === 'HIGH' ? '#ff6600' : '#ffaa00'}">${v.severity || 'UNKNOWN'}</span></div>`
+      ).join('')}
+      ${vulns.length > 8 ? `<div style="color:rgba(255,255,255,0.2)">+${vulns.length - 8} more</div>` : ''}
+    </div>`;
+  }
+
+  panel.innerHTML = `
+    <button class="detail-close" onclick="document.getElementById('detail-panel').style.display='none'">&times;</button>
+    <div class="detail-name">${node.name}</div>
+    <div class="detail-grid">
+      <div class="detail-stat">
+        <div class="detail-stat-label">Risk Score</div>
+        <div class="detail-stat-value" style="color:${color}">${(risk * 100).toFixed(0)}%</div>
+      </div>
+      <div class="detail-stat">
+        <div class="detail-stat-label">Downloads/wk</div>
+        <div class="detail-stat-value">${formatDownloads(node.downloads || 0)}</div>
+      </div>
+      <div class="detail-stat">
+        <div class="detail-stat-label">Dependents</div>
+        <div class="detail-stat-value">${node.dependent_count || 0}</div>
+      </div>
+      <div class="detail-stat">
+        <div class="detail-stat-label">Known CVEs</div>
+        <div class="detail-stat-value">${node.cve_count || 0}</div>
+      </div>
+    </div>
+    <div class="detail-risk-bar">
+      <div class="detail-risk-fill" style="width:${risk * 100}%;background:${color}"></div>
+    </div>
+    ${vulnHtml}
+    <button class="detail-simulate-btn" onclick="infectPackage('${node.name}');document.getElementById('detail-panel').style.display='none'">Simulate Compromise</button>
+    <button class="detail-simulate-btn" style="margin-top:8px;border-color:rgba(0,212,255,0.3);background:rgba(0,212,255,0.08);color:#00d4ff" onclick="investigate('${node.name}');document.getElementById('detail-panel').style.display='none'">Investigate with Agents</button>
+  `;
+  document.getElementById('detail-panel').style.display = 'block';
 }
 
 // ── Node Interactions ───────────────────────────
 function handleNodeClick(node) {
   if (!node || isAnimating) return;
-  if (node.compromised) return; // Already infected
-
-  infectPackage(node.id);
+  if (currentMode === 'heatmap') {
+    showDetailPanel(node);
+  } else if (currentMode === 'replay') {
+    // In replay mode, clicking still infects
+    if (!node.compromised) infectPackage(node.id);
+  }
 }
 
-function handleNodeHover(node, prevNode) {
+function handleNodeHover(node) {
   const tooltip = document.getElementById('node-tooltip');
   const container = document.getElementById('graph-container');
   container.style.cursor = node ? 'pointer' : 'default';
@@ -531,16 +1722,21 @@ function handleNodeHover(node, prevNode) {
   }
 
   document.getElementById('tooltip-name').textContent = node.name;
-  let detail = `Downloads: <span>${formatDownloads(node.downloads)}/week</span>`;
-  if (node.compromised) {
-    detail += `<br>Status: <span style="color:${getDepthColor(node.depth)}">COMPROMISED (depth ${node.depth})</span>`;
-  } else {
-    detail += `<br>Status: <span style="color:#00d4ff">Healthy</span>`;
-  }
-  document.getElementById('tooltip-detail').innerHTML = detail;
+  let detail = `Downloads: <span>${formatDownloads(node.downloads)}/wk</span>`;
+  detail += `<br>Dependents: <span>${node.dependent_count || 0}</span>`;
 
+  if (node.risk_score > 0) {
+    detail += `<br>Risk: <span style="color:${getRiskColor(node.risk_score)}">${(node.risk_score * 100).toFixed(0)}%</span>`;
+  }
+  if (node.cve_count > 0) {
+    detail += `<br>CVEs: <span style="color:#ff6600">${node.cve_count}</span>`;
+  }
+  if (node.compromised) {
+    detail += `<br>Status: <span style="color:${getDepthColor(node.depth)}">COMPROMISED (d${node.depth})</span>`;
+  }
+
+  document.getElementById('tooltip-detail').innerHTML = detail;
   tooltip.style.display = 'block';
-  // Position near cursor
   document.addEventListener('mousemove', positionTooltip);
 }
 
@@ -554,6 +1750,18 @@ function positionTooltip(e) {
   tooltip.style.top = (e.clientY - 10) + 'px';
 }
 
+// ── Focus on node ───────────────────────────────
+function focusNode(name) {
+  const match = graphData.nodes.find(n => n.name === name || n.id === name);
+  if (match && match.x !== undefined && Graph) {
+    Graph.cameraPosition(
+      { x: match.x, y: match.y, z: (match.z || 0) + 200 },
+      { x: match.x, y: match.y, z: match.z || 0 },
+      1000
+    );
+  }
+}
+
 // ── Infection Logic ─────────────────────────────
 async function infectPackage(packageName) {
   isAnimating = true;
@@ -561,9 +1769,23 @@ async function infectPackage(packageName) {
 
   if (jacAvailable) {
     try {
-      byDepth = await infectViaJac(packageName);
+      const resp = await fetch(`${JAC_API}/function/infect_package`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ package_name: packageName }),
+      });
+      const envelope = await resp.json();
+      const result = envelope?.data?.result || envelope;
+      if (result.success && result.compromised_packages) {
+        for (const pkg of result.compromised_packages) {
+          const d = pkg.depth;
+          if (!byDepth[d]) byDepth[d] = [];
+          byDepth[d].push({ name: pkg.name, downloads: pkg.weekly_downloads });
+        }
+      } else {
+        byDepth = infectClientSide(packageName);
+      }
     } catch (e) {
-      console.warn('Jac API failed, falling back to client-side:', e);
       byDepth = infectClientSide(packageName);
     }
   } else {
@@ -572,32 +1794,16 @@ async function infectPackage(packageName) {
 
   await animateCascade(byDepth);
   isAnimating = false;
-}
 
-async function infectViaJac(packageName) {
-  const resp = await fetch(`${JAC_API}/function/infect_package`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ package_name: packageName }),
-  });
-  const envelope = await resp.json();
-
-  // Unwrap Jac response envelope: {ok, data: {result: {...}}}
-  const result = envelope?.data?.result || envelope;
-
-  if (!result.success) {
-    console.warn('Infect failed:', result.error);
-    return infectClientSide(packageName);
-  }
-
-  // Group by depth
-  const byDepth = {};
-  for (const pkg of (result.compromised_packages || [])) {
-    const d = pkg.depth;
-    if (!byDepth[d]) byDepth[d] = [];
-    byDepth[d].push({ name: pkg.name, downloads: pkg.weekly_downloads });
-  }
-  return byDepth;
+  // Store last infection data for AI assessment
+  lastInfection = {
+    target: packageName,
+    compromisedCount,
+    affectedDownloads,
+    maxDepth,
+    samplePackages: graphData.nodes.filter(n => n.compromised).slice(0, 15).map(n => n.name)
+  };
+  document.getElementById('btn-analyze').style.display = 'inline-block';
 }
 
 function infectClientSide(packageName) {
@@ -624,7 +1830,6 @@ function infectClientSide(packageName) {
     queue = nextQueue;
     depth++;
   }
-
   return byDepth;
 }
 
@@ -638,7 +1843,6 @@ async function animateCascade(byDepth) {
 
   for (const d of depths) {
     const packages = byDepth[d] || [];
-    let depthDownloads = 0;
 
     for (const pkg of packages) {
       const node = nodeMap[pkg.name];
@@ -647,110 +1851,119 @@ async function animateCascade(byDepth) {
         node.depth = d;
         compromisedCount++;
         affectedDownloads += pkg.downloads || node.downloads || 0;
-        depthDownloads += pkg.downloads || node.downloads || 0;
       }
     }
 
     maxDepth = Math.max(maxDepth, d);
 
-    // Add log entries for this depth
     const names = packages.map(p => p.name).slice(0, 8);
     const remaining = packages.length - names.length;
-    let logHtml = names.map(n =>
-      `<span class="pkg-name">${n}</span>`
-    ).join(', ');
+    let logHtml = names.map(n => `<span class="pkg-name">${n}</span>`).join(', ');
     if (remaining > 0) logHtml += ` <span class="depth-tag">+${remaining} more</span>`;
     logHtml = `<span class="depth-tag">d${d}</span> ${logHtml}`;
 
     const entry = document.createElement('div');
     entry.className = 'log-entry';
     entry.innerHTML = logHtml;
-    entry.style.animationDelay = '0s';
     logEntries.prepend(entry);
+    while (logEntries.children.length > 12) logEntries.removeChild(logEntries.lastChild);
 
-    // Trim old entries
-    while (logEntries.children.length > 12) {
-      logEntries.removeChild(logEntries.lastChild);
-    }
-
-    // Update stats
-    updateStats();
-
-    // Re-render graph
+    updateCompromiseStats();
     refreshGraph();
-
-    // Wait before next depth
     await sleep(CASCADE_DELAY);
   }
 
-  // Final camera pan to infection center
   panToInfection();
 }
 
+// ── Stats Updates ───────────────────────────────
+function updateHeatmapStats() {
+  document.getElementById('stats-title').textContent = 'Ecosystem Risk';
+  document.getElementById('stat-total').textContent = graphData.nodes.length;
+
+  const critical = graphData.nodes.filter(n => (n.risk_score || 0) >= 0.8).length;
+  document.getElementById('stat-label-2').textContent = 'Critical Risk';
+  document.getElementById('stat-critical').textContent = critical;
+  document.getElementById('stat-critical').className = 'stat-value' + (critical > 0 ? ' critical' : '');
+
+  const totalCves = allPackages.reduce((sum, p) => sum + (p.cve_count || 0), 0);
+  document.getElementById('stat-label-3').textContent = 'Known CVEs';
+  document.getElementById('stat-cves').textContent = formatDownloads(totalCves);
+  document.getElementById('stat-cves').className = 'stat-value' + (totalCves > 0 ? ' warn' : '');
+
+  document.getElementById('stat-row-4').style.display = compromisedCount > 0 ? 'flex' : 'none';
+  document.getElementById('stat-label-4').textContent = 'Compromised';
+  document.getElementById('stat-compromised').textContent = compromisedCount;
+  document.getElementById('stat-compromised').className = 'stat-value' + (compromisedCount > 0 ? ' danger' : '');
+}
+
+function updateReplayStats() {
+  document.getElementById('stats-title').textContent = 'Attack Replay';
+  document.getElementById('stat-total').textContent = graphData.nodes.length;
+  document.getElementById('stat-label-2').textContent = 'Compromised';
+  document.getElementById('stat-critical').textContent = compromisedCount;
+  document.getElementById('stat-critical').className = 'stat-value' + (compromisedCount > 0 ? ' danger' : '');
+  document.getElementById('stat-label-3').textContent = 'Downloads Hit';
+  document.getElementById('stat-cves').textContent = formatDownloads(affectedDownloads);
+  document.getElementById('stat-cves').className = 'stat-value' + (affectedDownloads > 0 ? ' warn' : '');
+  document.getElementById('stat-row-4').style.display = 'flex';
+  document.getElementById('stat-label-4').textContent = 'Max Depth';
+  document.getElementById('stat-compromised').textContent = maxDepth >= 0 ? maxDepth : '-';
+}
+
+function updateCompromiseStats() {
+  if (currentMode === 'heatmap') updateHeatmapStats();
+  else updateReplayStats();
+}
+
+// ── Graph Refresh ───────────────────────────────
 function refreshGraph() {
   if (!Graph) return;
-  Graph.nodeColor(Graph.nodeColor());
+  Graph.nodeColor(getNodeColor);
   Graph.nodeVal(Graph.nodeVal());
   Graph.linkColor(Graph.linkColor());
   Graph.linkWidth(Graph.linkWidth());
   Graph.linkDirectionalParticles(Graph.linkDirectionalParticles());
-
-  // Update sprite labels for infected nodes
   Graph.nodeThreeObject(Graph.nodeThreeObject());
 }
 
 function panToInfection() {
   const infected = graphData.nodes.filter(n => n.compromised);
   if (infected.length === 0 || !Graph) return;
-
   const avg = { x: 0, y: 0, z: 0 };
-  infected.forEach(n => {
-    avg.x += n.x || 0;
-    avg.y += n.y || 0;
-    avg.z += n.z || 0;
-  });
-  avg.x /= infected.length;
-  avg.y /= infected.length;
-  avg.z /= infected.length;
-
-  Graph.cameraPosition(
-    { x: avg.x, y: avg.y, z: avg.z + 400 },
-    avg,
-    1500
-  );
-}
-
-function updateStats() {
-  const compEl = document.getElementById('stat-compromised');
-  const dlEl = document.getElementById('stat-downloads');
-  const depthEl = document.getElementById('stat-depth');
-
-  compEl.textContent = compromisedCount;
-  compEl.className = compromisedCount > 0 ? 'stat-value danger' : 'stat-value';
-
-  dlEl.textContent = formatDownloads(affectedDownloads);
-  dlEl.className = affectedDownloads > 0 ? 'stat-value warn' : 'stat-value';
-
-  depthEl.textContent = maxDepth >= 0 ? maxDepth : '-';
+  infected.forEach(n => { avg.x += n.x || 0; avg.y += n.y || 0; avg.z += n.z || 0; });
+  avg.x /= infected.length; avg.y /= infected.length; avg.z /= infected.length;
+  Graph.cameraPosition({ x: avg.x, y: avg.y, z: avg.z + 400 }, avg, 1500);
 }
 
 // ── Reset ───────────────────────────────────────
-async function resetGraph() {
-  // Reset client state
-  graphData.nodes.forEach(n => {
-    n.compromised = false;
-    n.depth = -1;
-  });
+function resetGraphState() {
+  graphData.nodes.forEach(n => { n.compromised = false; n.depth = -1; });
   compromisedCount = 0;
   affectedDownloads = 0;
   maxDepth = 0;
-
   document.getElementById('log-box').classList.remove('active');
   document.getElementById('log-entries').innerHTML = '';
-  updateStats();
-  refreshGraph();
 
-  // Reset Jac backend
+  // Remove injected historical edges
+  if (injectedEdges.length > 0) {
+    graphData.links = graphData.links.filter(l => !l._injected);
+    for (const { dependent, dependency } of injectedEdges) {
+      if (reverseDepMap[dependency]) {
+        reverseDepMap[dependency] = reverseDepMap[dependency].filter(d => d !== dependent);
+      }
+    }
+    injectedEdges = [];
+    if (Graph) Graph.graphData(graphData);
+  }
+}
+
+async function resetGraph() {
+  resetGraphState();
+  lastInfection = null;
+  document.getElementById('btn-analyze').style.display = 'none';
+  updateCompromiseStats();
+  refreshGraph();
   if (jacAvailable) {
     try {
       await fetch(`${JAC_API}/function/reset_graph`, {
@@ -758,42 +1971,462 @@ async function resetGraph() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-    } catch (e) {
-      console.warn('Reset API failed:', e);
-    }
+    } catch (e) {}
   }
 }
 
+// ── AI Threat Assessment (with permanent localStorage cache) ──
+function getThreatCacheKey(infection) {
+  // Hash by target + compromised count + depth — same attack = same report
+  return 'threat_' + infection.target + '_' + infection.compromisedCount + '_' + infection.maxDepth;
+}
+
+async function analyzeThreat() {
+  if (!lastInfection) return;
+  const modal = document.getElementById('threat-modal');
+  const body = document.getElementById('threat-report-body');
+  modal.style.display = 'flex';
+
+  // Check cache first
+  const cacheKey = getThreatCacheKey(lastInfection);
+  const cached = localStorage.getItem(cacheKey);
+  if (cached) {
+    body.innerHTML = cached + '<div style="margin-top:12px;font-size:9px;color:rgba(255,255,255,0.2);letter-spacing:1px">CACHED RESPONSE</div>';
+    return;
+  }
+
+  body.textContent = 'Generating threat assessment...';
+
+  try {
+    const resp = await fetch(`${JAC_API}/function/assess_compromise`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        target: lastInfection.target,
+        compromised_count: lastInfection.compromisedCount,
+        affected_downloads: lastInfection.affectedDownloads,
+        max_depth: lastInfection.maxDepth,
+        sample_packages: lastInfection.samplePackages
+      }),
+    });
+    const envelope = await resp.json();
+    const result = envelope?.data?.result || envelope;
+    const errorMsg = result?.error || envelope?.error?.message || '';
+    if (result.success && result.report) {
+      // Cache permanently in localStorage
+      localStorage.setItem(cacheKey, result.report);
+      body.textContent = result.report;
+    } else if (errorMsg.includes('API Key') || errorMsg.includes('AuthenticationError')) {
+      body.innerHTML = '<strong>API key required</strong><br><br>'
+        + 'Set <code>ANTHROPIC_API_KEY</code> in your environment, then restart the Jac server:<br><br>'
+        + '<code>export ANTHROPIC_API_KEY=sk-ant-...<br>jac start main.jac</code>';
+    } else if (errorMsg.includes('credit balance') || errorMsg.includes('purchase credits')) {
+      body.innerHTML = '<strong>Insufficient API credits</strong><br><br>'
+        + 'Your Anthropic API account has no credits remaining. '
+        + 'Go to <a href="https://console.anthropic.com/settings/billing" target="_blank" style="color:#00d4ff">Plans & Billing</a> to add credits.';
+    } else {
+      body.textContent = 'Failed to generate report: ' + (errorMsg || 'Unknown error');
+    }
+  } catch (e) {
+    body.innerHTML = '<strong>Backend unavailable</strong><br><br>'
+      + 'Start the Jac server with an Anthropic API key:<br><br>'
+      + '<code>export ANTHROPIC_API_KEY=sk-ant-...<br>jac start main.jac</code>';
+  }
+}
+
+function closeThreatModal() {
+  document.getElementById('threat-modal').style.display = 'none';
+}
+
 // ── Search ──────────────────────────────────────
-document.getElementById('search-input').addEventListener('input', function (e) {
+document.getElementById('search-input').addEventListener('input', function(e) {
   const query = e.target.value.toLowerCase().trim();
   if (!query || !Graph) return;
-
   const match = graphData.nodes.find(n => n.name.toLowerCase() === query);
-  if (match && match.x !== undefined) {
-    Graph.cameraPosition(
-      { x: match.x, y: match.y, z: match.z + 150 },
-      { x: match.x, y: match.y, z: match.z },
-      800
-    );
-  }
+  if (match && match.x !== undefined) focusNode(match.name);
 });
 
-document.getElementById('search-input').addEventListener('keydown', function (e) {
+document.getElementById('search-input').addEventListener('keydown', function(e) {
   if (e.key === 'Enter') {
     const query = e.target.value.toLowerCase().trim();
     const match = graphData.nodes.find(n => n.name.toLowerCase() === query);
     if (match) {
-      handleNodeClick(match);
+      if (currentMode === 'heatmap') showDetailPanel(match);
+      else infectPackage(match.name);
       e.target.value = '';
     }
   }
 });
 
-// ── Helpers ─────────────────────────────────────
-function sleep(ms) {
-  return new Promise(r => setTimeout(r, ms));
+// ── Package Scanner ─────────────────────────────
+let scanHighlightedNodes = [];
+
+const DEMO_PACKAGES = {
+  express: {"name":"express","version":"5.2.1","dependencies":{"accepts":"^2.0.0","body-parser":"^2.2.1","content-disposition":"^1.0.0","content-type":"^1.0.5","cookie":"^0.7.1","cookie-signature":"^1.2.1","debug":"^4.4.0","depd":"^2.0.0","encodeurl":"^2.0.0","escape-html":"^1.0.3","etag":"^1.8.1","finalhandler":"^2.1.0","fresh":"^2.0.0","http-errors":"^2.0.0","merge-descriptors":"^2.0.0","mime-types":"^3.0.0","on-finished":"^2.4.1","once":"^1.4.0","parseurl":"^1.3.3","proxy-addr":"^2.0.7","qs":"^6.14.2","range-parser":"^1.2.1","router":"^2.2.0","send":"^1.1.0","serve-static":"^2.2.0","statuses":"^2.0.1","type-is":"^2.0.1","vary":"^1.1.2"},"devDependencies":{"after":"0.8.2","connect-redis":"^8.0.1","cookie-parser":"1.4.7","cookie-session":"2.1.1","ejs":"^3.1.10","eslint":"8.47.0","express-session":"^1.18.1","hbs":"4.2.0","marked":"^15.0.3","method-override":"3.0.0","mocha":"^10.7.3","morgan":"1.10.1","nyc":"^17.1.0","pbkdf2-password":"1.2.1","supertest":"^6.3.0","vhost":"~3.0.2"}},
+  pm2: {"name":"pm2","version":"6.0.14","dependencies":{"@pm2/agent":"~2.1.1","@pm2/js-api":"~0.8.0","@pm2/io":"~6.1.0","@pm2/pm2-version-check":"^1.0.4","ansis":"4.0.0-node10","async":"3.2.6","@pm2/blessed":"0.1.81","chokidar":"3.6.0","cli-tableau":"2.0.1","commander":"2.15.1","croner":"4.1.97","dayjs":"1.11.15","debug":"4.4.3","enquirer":"2.3.6","eventemitter2":"5.0.1","fclone":"1.0.11","mkdirp":"1.0.4","needle":"2.4.0","pidusage":"3.0.2","pm2-axon":"~4.0.1","pm2-axon-rpc":"~0.7.1","pm2-deploy":"~1.0.2","pm2-multimeter":"^0.1.2","promptly":"2.2.0","semver":"7.7.2","source-map-support":"0.5.21","sprintf-js":"1.1.2","vizion":"~2.2.1","js-yaml":"4.1.1"},"devDependencies":{"mocha":"^11.7.0","should":"^13.2.3"},"optionalDependencies":{"pm2-sysmonit":"^1.2.8"}},
+  fastify: {"name":"fastify","version":"5.8.4","dependencies":{"@fastify/ajv-compiler":"^4.0.5","@fastify/error":"^4.0.0","@fastify/fast-json-stringify-compiler":"^5.0.0","@fastify/proxy-addr":"^5.0.0","abstract-logging":"^2.0.1","avvio":"^9.0.0","fast-json-stringify":"^6.0.0","find-my-way":"^9.0.0","light-my-request":"^6.0.0","pino":"^9.14.0 || ^10.1.0","process-warning":"^5.0.0","rfdc":"^1.3.1","secure-json-parse":"^4.0.0","semver":"^7.6.0","toad-cache":"^3.7.0"},"devDependencies":{"@sinonjs/fake-timers":"^11.2.2","@types/node":"^25.0.3","ajv":"^8.12.0","ajv-errors":"^3.0.0","ajv-formats":"^3.0.1","ajv-i18n":"^4.2.0","ajv-merge-patch":"^5.0.1","autocannon":"^8.0.0","concurrently":"^9.1.2","cross-env":"^10.0.0","fast-json-body":"^1.1.0","fastify-plugin":"^5.0.0","fluent-json-schema":"^6.0.0","h2url":"^0.2.0","http-errors":"^2.0.0","joi":"^18.0.1","json-schema-to-ts":"^3.0.1","JSONStream":"^1.3.5","proxyquire":"^2.1.3","split2":"^4.2.0","typescript":"~6.0.2","undici":"^7.11.0","vary":"^1.1.2","yup":"^1.4.0"}},
+};
+
+function loadDemo(name) {
+  const pkg = DEMO_PACKAGES[name];
+  if (!pkg) return;
+  document.getElementById('scanner-input').value = JSON.stringify(pkg, null, 2);
+  runScan();
 }
+
+function runScan() {
+  const input = document.getElementById('scanner-input').value.trim();
+  if (!input) return;
+
+  let parsed;
+  try {
+    parsed = JSON.parse(input);
+  } catch (e) {
+    alert('Invalid JSON. Paste the contents of your package.json file.');
+    return;
+  }
+
+  // Extract all dependency names
+  const depSections = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
+  const allDeps = {};
+  for (const section of depSections) {
+    if (parsed[section] && typeof parsed[section] === 'object') {
+      for (const [name, version] of Object.entries(parsed[section])) {
+        allDeps[name] = { version, section };
+      }
+    }
+  }
+
+  const depNames = Object.keys(allDeps);
+  if (depNames.length === 0) {
+    alert('No dependencies found in this package.json.');
+    return;
+  }
+
+  // Cross-reference against our data
+  const pkgLookup = {};
+  allPackages.forEach(p => { pkgLookup[p.name] = p; });
+
+  const results = [];
+  let totalCves = 0;
+  let vulnerableCount = 0;
+  let trackedCount = 0;
+
+  for (const name of depNames.sort()) {
+    const pkg = pkgLookup[name];
+    const node = nodeMap[name];
+    const dep = allDeps[name];
+
+    if (pkg) {
+      trackedCount++;
+      const cves = pkg.cve_count || 0;
+      totalCves += cves;
+      if (cves > 0) vulnerableCount++;
+
+      results.push({
+        name,
+        version: dep.version,
+        section: dep.section,
+        tracked: true,
+        risk_score: pkg.risk_score || 0,
+        cve_count: cves,
+        downloads: pkg.weekly_downloads || 0,
+        dependent_count: pkg.dependent_count || 0,
+        vulnerabilities: (pkg.vulnerabilities || []).slice(0, 5),
+      });
+    } else {
+      results.push({
+        name,
+        version: dep.version,
+        section: dep.section,
+        tracked: false,
+        risk_score: 0,
+        cve_count: 0,
+      });
+    }
+  }
+
+  // Sort: vulnerable first, then by risk score
+  results.sort((a, b) => {
+    if (a.cve_count !== b.cve_count) return b.cve_count - a.cve_count;
+    return b.risk_score - a.risk_score;
+  });
+
+  showScanResults(parsed.name || 'your project', depNames.length, trackedCount, vulnerableCount, totalCves, results);
+  highlightScannedNodes(depNames);
+}
+
+function showScanResults(projectName, totalDeps, tracked, vulnerable, totalCves, results) {
+  const container = document.getElementById('results-content');
+
+  let depsHtml = results.map(r => {
+    if (!r.tracked) {
+      return `<div class="results-dep">
+        <div class="results-dep-dot" style="background:rgba(255,255,255,0.1)"></div>
+        <div class="results-dep-info">
+          <div class="results-dep-name" style="color:rgba(255,255,255,0.3)">${r.name}</div>
+          <div class="results-dep-meta">${r.version} &middot; not in dataset</div>
+        </div>
+      </div>`;
+    }
+
+    const color = r.cve_count > 0 ? '#ff0040' : getRiskColor(r.risk_score);
+    let badge = '';
+    if (r.cve_count > 0) {
+      badge = `<span class="results-dep-badge" style="background:rgba(255,0,64,0.15);color:#ff0040">${r.cve_count} CVE${r.cve_count > 1 ? 's' : ''}</span>`;
+    } else if (r.risk_score >= 0.5) {
+      badge = `<span class="results-dep-badge" style="background:rgba(255,170,0,0.1);color:#ffaa00">high risk</span>`;
+    }
+
+    const meta = `${r.version} &middot; ${formatDownloads(r.downloads)}/wk &middot; ${r.dependent_count} dependents`;
+
+    let vulnDetail = '';
+    if (r.vulnerabilities && r.vulnerabilities.length > 0) {
+      vulnDetail = `<div style="font-size:9px;color:rgba(255,255,255,0.25);margin-top:3px;line-height:1.6">` +
+        r.vulnerabilities.map(v => `${v.id} <span style="color:${v.severity === 'CRITICAL' ? '#ff0040' : '#ff6600'}">${v.severity || '?'}</span>`).join('<br>') +
+        `</div>`;
+    }
+
+    return `<div class="results-dep">
+      <div class="results-dep-dot" style="background:${color}"></div>
+      <div class="results-dep-info">
+        <div class="results-dep-name" onclick="focusNode('${r.name}')">${r.name}</div>
+        <div class="results-dep-meta">${meta}</div>
+        ${vulnDetail}
+      </div>
+      ${badge}
+    </div>`;
+  }).join('');
+
+  container.innerHTML = `
+    <div class="results-title">Scan Results</div>
+    <div style="font-size:12px;color:#fff;margin-bottom:12px">${projectName}</div>
+    <div class="results-summary">
+      <div class="results-stat">
+        <div class="results-stat-label">Dependencies</div>
+        <div class="results-stat-value">${totalDeps}</div>
+      </div>
+      <div class="results-stat">
+        <div class="results-stat-label">In Dataset</div>
+        <div class="results-stat-value">${tracked}</div>
+      </div>
+      <div class="results-stat">
+        <div class="results-stat-label">Vulnerable</div>
+        <div class="results-stat-value" style="color:${vulnerable > 0 ? '#ff0040' : '#00d4ff'}">${vulnerable}</div>
+      </div>
+      <div class="results-stat">
+        <div class="results-stat-label">Total CVEs</div>
+        <div class="results-stat-value" style="color:${totalCves > 0 ? '#ff6600' : '#00d4ff'}">${totalCves}</div>
+      </div>
+    </div>
+    ${depsHtml}
+    <button class="results-rescan-btn" onclick="resetScan()">Scan Another</button>
+  `;
+
+  document.getElementById('scanner-panel').style.display = 'none';
+  document.getElementById('scanner-results').style.display = 'block';
+
+  // Update stats overlay
+  document.getElementById('stats-title').textContent = 'Scan Results';
+  document.getElementById('stat-total').textContent = totalDeps;
+  document.getElementById('stat-label-2').textContent = 'Vulnerable';
+  document.getElementById('stat-critical').textContent = vulnerable;
+  document.getElementById('stat-critical').className = 'stat-value' + (vulnerable > 0 ? ' danger' : '');
+  document.getElementById('stat-label-3').textContent = 'Total CVEs';
+  document.getElementById('stat-cves').textContent = totalCves;
+  document.getElementById('stat-cves').className = 'stat-value' + (totalCves > 0 ? ' warn' : '');
+  document.getElementById('stat-row-4').style.display = 'flex';
+  document.getElementById('stat-label-4').textContent = 'In Dataset';
+  document.getElementById('stat-compromised').textContent = tracked;
+  document.getElementById('stat-compromised').className = 'stat-value';
+}
+
+function highlightScannedNodes(depNames) {
+  // Reset previous highlights
+  clearScanHighlights();
+
+  const depSet = new Set(depNames);
+  scanHighlightedNodes = depNames.filter(n => nodeMap[n]);
+
+  // Mark scanned nodes
+  graphData.nodes.forEach(n => {
+    n._scanned = depSet.has(n.id);
+  });
+
+  refreshGraph();
+}
+
+function clearScanHighlights() {
+  graphData.nodes.forEach(n => { n._scanned = false; });
+  scanHighlightedNodes = [];
+}
+
+function resetScan() {
+  clearScanHighlights();
+  document.getElementById('scanner-results').style.display = 'none';
+  document.getElementById('scanner-panel').style.display = 'block';
+  document.getElementById('scanner-input').value = '';
+  refreshGraph();
+  updateHeatmapStats();
+}
+
+// ── Multi-Agent Investigation ───────────────────
+function getInvestigateCacheKey(agent, packageName) {
+  return 'inv_' + agent + '_' + packageName;
+}
+
+async function investigate(packageName) {
+  const modal = document.getElementById('investigate-modal');
+  modal.style.display = 'flex';
+  document.getElementById('investigate-pkg-name').textContent = packageName;
+
+  // Reset all cards
+  const agents = ['vulns', 'blast', 'deps', 'maintainer', 'synthesis'];
+  for (const a of agents) {
+    updateAgentCard(a, 'waiting', a === 'synthesis' ? 'Waiting for specialist agents...' : 'Queued...');
+  }
+
+  // Fire 4 specialist agents in parallel
+  const specialistAgents = ['vulns', 'blast', 'deps', 'maintainer'];
+  const endpointMap = {
+    vulns: 'investigate_vulns',
+    blast: 'investigate_blast',
+    deps: 'investigate_deps',
+    maintainer: 'investigate_maintainer',
+  };
+
+  const findings = {};
+
+  // Launch all 4 simultaneously — each updates its card when it resolves
+  const promises = specialistAgents.map(async (agent) => {
+    // Check cache first
+    const cacheKey = getInvestigateCacheKey(agent, packageName);
+    const cached = localStorage.getItem(cacheKey);
+    if (cached) {
+      await sleep(400 + Math.random() * 800); // stagger for visual effect
+      findings[agent] = cached;
+      updateAgentCard(agent, 'investigating', 'Retrieving findings...');
+      await sleep(300);
+      updateAgentCard(agent, 'complete', cached, true);
+      return;
+    }
+
+    updateAgentCard(agent, 'investigating', 'Agent deployed...');
+
+    try {
+      const resp = await fetch(`${JAC_API}/function/${endpointMap[agent]}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ package_name: packageName }),
+      });
+      const envelope = await resp.json();
+      const result = envelope?.data?.result || envelope;
+
+      if (result.status === 'complete' && result.finding) {
+        localStorage.setItem(cacheKey, result.finding);
+        findings[agent] = result.finding;
+        updateAgentCard(agent, 'complete', result.finding, true);
+      } else {
+        findings[agent] = result.finding || 'No finding produced';
+        updateAgentCard(agent, 'error', result.finding || 'Agent failed');
+      }
+    } catch (e) {
+      findings[agent] = 'Agent unreachable: ' + e.message;
+      updateAgentCard(agent, 'error', 'Backend unavailable');
+    }
+  });
+
+  await Promise.all(promises);
+
+  // Fire synthesis agent with all findings
+  const synthCacheKey = getInvestigateCacheKey('synthesis', packageName);
+  const synthCached = localStorage.getItem(synthCacheKey);
+  if (synthCached) {
+    updateAgentCard('synthesis', 'investigating', 'Synthesizing findings...');
+    await sleep(500);
+    updateAgentCard('synthesis', 'complete', synthCached, true);
+    return;
+  }
+
+  updateAgentCard('synthesis', 'investigating', 'Synthesizing findings from 4 agents...');
+
+  try {
+    const resp = await fetch(`${JAC_API}/function/investigate_synthesize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        package_name: packageName,
+        vuln_finding: findings.vulns || 'No data',
+        blast_finding: findings.blast || 'No data',
+        dep_finding: findings.deps || 'No data',
+        maintainer_finding: findings.maintainer || 'No data',
+      }),
+    });
+    const envelope = await resp.json();
+    const result = envelope?.data?.result || envelope;
+
+    if (result.status === 'complete' && result.finding) {
+      localStorage.setItem(synthCacheKey, result.finding);
+      updateAgentCard('synthesis', 'complete', result.finding, true);
+    } else {
+      updateAgentCard('synthesis', 'error', result.finding || 'Synthesis failed');
+    }
+  } catch (e) {
+    updateAgentCard('synthesis', 'error', 'Backend unavailable');
+  }
+}
+
+function updateAgentCard(agent, status, text, typewriter = false) {
+  const card = document.getElementById('agent-' + agent);
+  const statusEl = document.getElementById('status-' + agent);
+  const findingEl = document.getElementById('finding-' + agent);
+
+  if (card) {
+    card.className = (agent === 'synthesis' ? 'synthesis-card' : 'agent-card') + ' ' + status;
+  }
+  if (statusEl) {
+    statusEl.className = 'agent-status ' + status;
+    const labels = {
+      waiting: 'waiting',
+      investigating: 'investigating...',
+      complete: 'complete',
+      error: 'error',
+    };
+    statusEl.textContent = labels[status] || status;
+  }
+  if (findingEl) {
+    findingEl.className = (agent === 'synthesis' ? 'synthesis-finding' : 'agent-finding')
+      + (status === 'waiting' ? ' placeholder' : '');
+
+    if (typewriter && status === 'complete' && text.length > 0) {
+      typewriterEffect(findingEl, text);
+    } else {
+      findingEl.textContent = text;
+    }
+  }
+}
+
+function typewriterEffect(el, text) {
+  el.textContent = '';
+  let i = 0;
+  const chunkSize = 3; // characters per tick — fast enough to feel like streaming
+  const interval = setInterval(() => {
+    el.textContent += text.slice(i, i + chunkSize);
+    i += chunkSize;
+    if (i >= text.length) {
+      clearInterval(interval);
+    }
+    // Auto-scroll the card if content overflows
+    el.scrollTop = el.scrollHeight;
+  }, 12);
+}
+
+function closeInvestigation() {
+  document.getElementById('investigate-modal').style.display = 'none';
+}
+
+// ── Helpers ─────────────────────────────────────
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
 // ── Boot ────────────────────────────────────────
 init();

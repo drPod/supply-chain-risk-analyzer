@@ -22,3 +22,7 @@ dist/
 .jac-server.log
 .jac-ide-bashrc
 .jaccoder/
+data/supply_chain.db
+data/osv_raw/
+screenshots/
+.playwright-mcp/
