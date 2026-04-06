@@ -1,4 +1,4 @@
-# npm Supply Chain Risk Analyzer
+# CHAINVIZ
 
 **What happens when a single npm package gets compromised?**
 
