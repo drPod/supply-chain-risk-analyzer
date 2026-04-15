@@ -6,7 +6,7 @@ A 3D interactive visualization of the npm ecosystem's single points of failure â
 
 **Live demo:** [supply-chain-frontend-nu.vercel.app](https://supply-chain-frontend-nu.vercel.app)
 
-Built for [JacHacks 2026](https://jachacks.org) at the University of Michigan.
+Built for [JacHacks 2026](https://jachacks.org) at the University of Michigan. See the [Devpost submission](https://devpost.com/software/npm-supply-chain-risk-analyzer).
 
 ---
 
