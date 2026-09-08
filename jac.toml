@@ -24,6 +24,9 @@ watchdog = ">=3.0.0"
 
 [serve]
 
+[plugins.scale.admin]
+enabled = false
+
 [plugins.scale.cors]
 allow_origins = [
     "https://supply-chain-frontend-nu.vercel.app",
