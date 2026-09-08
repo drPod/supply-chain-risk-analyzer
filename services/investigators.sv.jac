@@ -1,5 +1,13 @@
 import from byllm.lib { Model }
-import from services.supply_chain { Package }
+import from services.graph_store {
+    lookup_vulns as store_lookup_vulns,
+    count_vulns_by_severity as store_count_vulns_by_severity,
+    get_dependents as store_get_dependents,
+    compute_blast_radius as store_compute_blast_radius,
+    get_dependencies as store_get_dependencies,
+    get_dep_chain_depth as store_get_dep_chain_depth,
+    get_package_stats as store_get_package_stats
+}
 
 glob llm: Model = Model(model_name="claude-haiku-4-5-20251001");
 
@@ -7,158 +15,37 @@ glob llm: Model = Model(model_name="claude-haiku-4-5-20251001");
 
 """Look up all known vulnerabilities for an npm package. Returns CVE IDs, severity, and descriptions."""
 def lookup_vulns(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return f"Package '{package_name}' not found in the graph.";
-    }
-    if pkg.cve_count == 0 {
-        return f"{package_name} has no known CVEs in our database.";
-    }
-    return f"{package_name} has {pkg.cve_count} known CVEs. Weekly downloads: {pkg.weekly_downloads}. Risk score: {pkg.risk_score}.";
+    return store_lookup_vulns(package_name);
 }
 
 """Count vulnerabilities by severity level for a package."""
 def count_vulns_by_severity(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    return f"{package_name}: {pkg.cve_count} total CVEs. Risk score: {pkg.risk_score:.2f} (0-1 scale). This package has {pkg.weekly_downloads:,} weekly downloads.";
+    return store_count_vulns_by_severity(package_name);
 }
 
 """Get all packages that directly depend on this package (reverse dependencies)."""
 def get_dependents(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    dependents = [d.name for d in [pkg<--][?:Package]];
-    if not dependents {
-        return f"{package_name} has {pkg.dependent_count} dependents (from registry data), but none are in our tracked graph of 1087 packages.";
-    }
-    return f"{package_name} has {len(dependents)} dependents in our graph: {', '.join(dependents[:20])}. Registry reports {pkg.dependent_count} total dependents.";
+    return store_get_dependents(package_name);
 }
 
 """Compute the blast radius if this package were compromised. Returns affected package count and total weekly downloads at risk."""
 def compute_blast_radius(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    # BFS through reverse deps
-    visited: set = set();
-    queue = [pkg];
-    total_downloads = 0;
-    while queue {
-        current = queue.pop(0);
-        if current.name in visited {
-            continue;
-        }
-        visited.add(current.name);
-        total_downloads += current.weekly_downloads;
-        for dep in [current<--][?:Package] {
-            if dep.name not in visited {
-                queue.append(dep);
-            }
-        }
-    }
-    return f"Blast radius for {package_name}: {len(visited)} packages affected, {total_downloads:,} total weekly downloads at risk.";
+    return store_compute_blast_radius(package_name);
 }
 
 """Get all direct dependencies of a package (what it depends on)."""
 def get_dependencies(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    deps = [d.name for d in [pkg-->][?:Package]];
-    if not deps {
-        return f"{package_name} has no dependencies in our graph (it may be a leaf package).";
-    }
-    return f"{package_name} depends on {len(deps)} packages: {', '.join(deps[:20])}.";
+    return store_get_dependencies(package_name);
 }
 
 """Calculate the maximum depth of the transitive dependency chain for a package."""
 def get_dep_chain_depth(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    # BFS to find max depth
-    visited: set = set();
-    queue: list = [(pkg, 0)];
-    max_depth = 0;
-    while queue {
-        (current, depth) = queue.pop(0);
-        if current.name in visited {
-            continue;
-        }
-        visited.add(current.name);
-        if depth > max_depth {
-            max_depth = depth;
-        }
-        for dep in [current-->][?:Package] {
-            if dep.name not in visited {
-                queue.append((dep, depth + 1));
-            }
-        }
-    }
-    return f"{package_name} has a dependency chain depth of {max_depth} levels, with {len(visited)} total transitive dependencies.";
+    return store_get_dep_chain_depth(package_name);
 }
 
 """Get package statistics: downloads, dependents, risk score, and ecosystem position."""
 def get_package_stats(package_name: str) -> str {
-    pkg = None;
-    for p in [root()-->][?:Package] {
-        if p.name == package_name {
-            pkg = p;
-        }
-    }
-    if pkg is None {
-        return "Package not found.";
-    }
-    graph_dependents = len([pkg<--][?:Package]);
-    graph_deps = len([pkg-->][?:Package]);
-    return (
-        f"Package: {package_name}\n"
-        f"Weekly downloads: {pkg.weekly_downloads:,}\n"
-        f"Dependents (registry): {pkg.dependent_count}\n"
-        f"Dependents (in graph): {graph_dependents}\n"
-        f"Dependencies (in graph): {graph_deps}\n"
-        f"Risk score: {pkg.risk_score:.3f}\n"
-        f"Blast radius: {pkg.blast_radius:.1f}\n"
-        f"Known CVEs: {pkg.cve_count}"
-    );
+    return store_get_package_stats(package_name);
 }
 
 # ── LLM-Powered Agent Functions ──────────────────
