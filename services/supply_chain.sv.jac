@@ -1,4 +1,14 @@
 import from byllm.lib { Model }
+import from services.graph_store {
+    store_build_graph,
+    store_load_scenarios,
+    store_reset_graph,
+    store_get_graph,
+    store_infect_package,
+    store_get_risk_heatmap,
+    store_get_blast_radius,
+    store_get_attack_scenarios
+}
 
 glob llm: Model = Model(model_name="claude-haiku-4-5-20251001");
 
@@ -116,129 +126,23 @@ def package_to_dict(pkg: Package) -> dict {
 # ── Public API Endpoints ─────────────────────────────
 
 def:pub build_graph(packages: list[dict]) -> dict {
-    # Clear existing packages
-    existing = [root()-->][?:Package];
-    for pkg in existing {
-        del pkg;
-    }
-
-    # First pass: create all package nodes
-    for item in packages {
-        get_or_create_package(
-            name=item["name"],
-            weekly_downloads=item.get("weekly_downloads", 0),
-            maintainer_count=item.get("maintainer_count", 1),
-            dependent_count=item.get("dependent_count", 0),
-            risk_score=float(item.get("risk_score", 0.0)),
-            blast_radius=float(item.get("blast_radius", 0.0)),
-            cve_count=item.get("cve_count", 0)
-        );
-    }
-
-    # Second pass: create dependency edges
-    for item in packages {
-        pkg = get_or_create_package(
-            name=item["name"],
-            weekly_downloads=item.get("weekly_downloads", 0),
-            maintainer_count=item.get("maintainer_count", 1)
-        );
-
-        deps: list = item.get("dependencies", []);
-        for dep_info in deps {
-            dep_name = "";
-            version_constraint = "*";
-            is_direct = True;
-
-            if isinstance(dep_info, str) {
-                dep_name = dep_info;
-            } else {
-                dep_name = dep_info["name"];
-                version_constraint = dep_info.get("version_constraint", "*");
-                is_direct = dep_info.get("is_direct", True);
-            }
-
-            dep_pkg = get_or_create_package(name=dep_name);
-
-            already_linked = False;
-            for existing_dep in [pkg-->][?:Package] {
-                if existing_dep.name == dep_pkg.name {
-                    already_linked = True;
-                }
-            }
-
-            if not already_linked {
-                pkg +>:DependsOn(
-                    version_constraint=version_constraint,
-                    is_direct=is_direct
-                ):+> dep_pkg;
-            }
-        }
-    }
-
-    return {
-        "success": True,
-        "package_count": len([root()-->][?:Package])
-    };
+    return store_build_graph(packages);
 }
 
 def:pub load_scenarios(scenarios: list[dict]) -> dict {
-    # Clear existing scenarios
-    existing = [root()-->][?:AttackScenario];
-    for s in existing {
-        del s;
-    }
-
-    for item in scenarios {
-        scenario = AttackScenario(
-            scenario_id=item.get("id", ""),
-            display_title=item.get("display_title", ""),
-            year=item.get("year", 0),
-            attack_type=item.get("attack_type", ""),
-            description=item.get("description", ""),
-            affected_packages=item.get("affected_packages", []),
-            timeline=item.get("timeline", []),
-            blast_radius_snapshot=item.get("blast_radius_snapshot", {}),
-            cascade_data=item.get("cascade_data", {})
-        );
-        root() +>:HasScenario():+> scenario;
-    }
-
-    return {
-        "success": True,
-        "scenario_count": len([root()-->][?:AttackScenario])
-    };
+    return store_load_scenarios(scenarios);
 }
 
 def:pub reset_graph() -> dict {
-    w = Reset();
-    root() spawn w;
-    return {"success": True, "reset_count": w.reset_count};
+    return store_reset_graph();
 }
 
 def:pub get_graph() -> dict {
-    w = GetGraph();
-    root() spawn w;
-    return {
-        "success": True,
-        "package_count": len(w.packages),
-        "packages": w.packages
-    };
+    return store_get_graph();
 }
 
 def:pub infect_package(package_name: str) -> dict {
-    w = Infect(target_name=package_name);
-    root() spawn w;
-    if w.compromised_ids {
-        return {
-            "success": True,
-            "target": package_name,
-            "compromised_count": len(w.compromised_ids),
-            "affected_weekly_downloads": w.total_damage,
-            "compromised_package_ids": w.compromised_ids,
-            "compromised_packages": w.compromised_packages
-        };
-    }
-    return {"success": False, "error": "Package not found", "target": package_name};
+    return store_infect_package(package_name);
 }
 
 def:pub assess_compromise(
@@ -263,43 +167,15 @@ def:pub assess_compromise(
 }
 
 def:pub get_risk_heatmap(top_n: int = 100) -> dict {
-    w = RiskHeatmap();
-    root() spawn w;
-    sorted_pkgs = sorted(w.packages, key=lambda x: dict: x["risk_score"], reverse=True);
-    top = sorted_pkgs[:top_n];
-    return {
-        "success": True,
-        "package_count": len(top),
-        "total_tracked": len(w.packages),
-        "packages": top
-    };
+    return store_get_risk_heatmap(top_n);
 }
 
 def:pub get_blast_radius(package_name: str) -> dict {
-    w = BlastRadius(target_name=package_name);
-    root() spawn w;
-    if w.found {
-        return {
-            "success": True,
-            "target": package_name,
-            "affected_count": len(w.affected),
-            "total_downloads_affected": w.total_downloads,
-            "max_depth": w.max_depth,
-            "affected": w.affected,
-            "by_depth": w.by_depth
-        };
-    }
-    return {"success": False, "error": "Package not found", "target": package_name};
+    return store_get_blast_radius(package_name);
 }
 
 def:pub get_attack_scenarios() -> dict {
-    w = GetScenarios();
-    root() spawn w;
-    return {
-        "success": True,
-        "scenario_count": len(w.scenarios),
-        "scenarios": w.scenarios
-    };
+    return store_get_attack_scenarios();
 }
 
 # ── Walkers ──────────────────────────────────────────
