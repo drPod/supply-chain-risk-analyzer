@@ -15,4 +15,4 @@ COPY data ./data
 
 EXPOSE 8000
 
-CMD ["jac", "start", "main.jac", "-p", "8000", "--host", "0.0.0.0"]
+CMD ["jac", "start", "main.jac", "-p", "8000", "-n"]
