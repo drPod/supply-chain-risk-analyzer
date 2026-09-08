@@ -25,7 +25,14 @@ watchdog = ">=3.0.0"
 [serve]
 
 [plugins.scale.cors]
-allow_origins = ["*"]
+allow_origins = [
+    "https://supply-chain-frontend-nu.vercel.app",
+    "https://chainviz.40-160-241-64.sslip.io",
+    "http://chainviz.40-160-241-64.sslip.io",
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "*",
+]
 allow_methods = ["GET", "POST", "OPTIONS"]
 allow_headers = ["*"]
 
