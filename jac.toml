@@ -30,8 +30,8 @@ enabled = false
 [plugins.scale.cors]
 allow_origins = [
     "https://supply-chain-frontend-nu.vercel.app",
-    "https://chainviz.40-160-241-64.sslip.io",
-    "http://chainviz.40-160-241-64.sslip.io",
+    "https://chainviz.40-160-146-47.sslip.io",
+    "http://chainviz.40-160-146-47.sslip.io",
     "http://localhost:8080",
     "http://127.0.0.1:8080",
     "*",

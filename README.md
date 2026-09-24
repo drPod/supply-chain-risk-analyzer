@@ -98,7 +98,7 @@ The frontend works without the backend — the 3D heatmap, scanner, and replays 
 | Component | URL |
 |-----------|-----|
 | Frontend | [supply-chain-frontend-nu.vercel.app](https://supply-chain-frontend-nu.vercel.app) |
-| Backend | [chainviz-api.40-160-241-64.sslip.io](https://chainviz-api.40-160-241-64.sslip.io) |
+| Backend | [chainviz-api.40-160-146-47.sslip.io](https://chainviz-api.40-160-146-47.sslip.io) |
 
 ---
 
